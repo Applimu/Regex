@@ -2,11 +2,11 @@
   This file contains the definition of the Brzozowski derivative
   proofs verifying some properties of the derivative.
 
+  The most important definition in this file is `Regex.derivative`
 -/
 
 import Regex.Defs
 import Regex.Matches
-
 
 
 namespace Regex
@@ -62,14 +62,7 @@ def isSublang: (r₁ r₂: Regex) → Option Bool
   | star r₁, star r₂ => r₁.isSublang (star r₂)
   | star _, char _ => false
 
-theorem isSublang_eq_true_imp {r₁ r₂: Regex} : r₁.isSublang r₂ = some true → r₁ ⊆ r₂ := by sorry
-  -- intro heq
-  -- induction r₁ generalizing r₂ <;> try simp_all [isSublang]
-  -- case char c =>
-  --   induction r₂ <;> simp_all [isSublang]
-  -- case star r' ih =>
-  --   induction r₂ <;> simp_all [isSublang]
-
+-- theorem isSublang_eq_true_imp {r₁ r₂: Regex} : r₁.isSublang r₂ = some true → r₁ ⊆ r₂ := by sorry
 
 /--
   Simplifies a regular expression to a simpler equivalent expression.
@@ -110,19 +103,16 @@ def simp : Regex → Regex
       | r₁, r₂ => concat r₁ r₂
 
 /-
-  I'll probably have to refactor the simplification process to make it
-  easier to prove.
+  I'll probably have to refactor the simplification function to make this
+  provable at all.
 -/
 theorem simp_eq_empty_iff : simp r = empty ↔ r ⊆ empty := by sorry
 
 theorem simp_sub_self : simp r ⊆ r := by sorry
 
 
-
 instance : Append Regex where
   append r₁ r₂:= simp (concat r₁ r₂)
-
--- "this is a picture of pablo (not a great picture of pablo)" ????? :sob:
 
 instance : OrOp Regex where
   or r₁ r₂ := simp (union r₁ r₂)
@@ -132,8 +122,8 @@ instance : OrOp Regex where
 
   This could be thought of as finding the largest language `rᴰ` such that `crᴰ ⊆ r`
 
-  i.e. for all `e` such that `ce ⊆ r` we have that `e ⊆ rᴰ` so in this sense it's kind of like
-  the expoential object `[c, r]`
+  i.e. for all `e` such that `ce ⊆ r` we have that `e ⊆ rᴰ` so in a categorical sense it's kind of like
+  an expoential object `[c, r]` of regular languages.
 -/
 def derivative (c: Char) : Regex → Regex
   | .char c' =>
@@ -149,6 +139,9 @@ def derivative (c: Char) : Regex → Regex
   | .null => empty
   | .empty => empty
 
+/--
+  Proof that `cr ⊆ rᴰ`
+-/
 theorem char_concat_derivative_sub_self (c: Char) (r: Regex): (char c).concat (r.derivative c) ⊆ r := by
   induction r <;> (intro s hs) <;> cases hs <;> try simp_all
   next r c' s₁ hc' hs =>
@@ -227,6 +220,7 @@ theorem char_concat_derivative_sub_self (c: Char) (r: Regex): (char c).concat (r
     unfold derivative at hs₂
     nomatch hs₂
 
+-- TODO: Move this to `Matches.lean`
 theorem star_union_star_sub_union_star {r₁ r₂: Regex} : (r₁.star.union r₂.star) ⊆ (r₁.union r₂).star := by
   intro s hs
   simp [Regex.star_matches_iff] at *
@@ -240,7 +234,9 @@ theorem star_union_star_sub_union_star {r₁ r₂: Regex} : (r₁.star.union r�
     exact hl s hs
 
 
-
+/--
+  Proof that if `"c" ++ s` matches `r` then `s` matches `rᴰ`
+-/
 theorem derivative_matches_of_append_matches {r: Regex} : r.Matches (String.singleton c ++ s) → (r.derivative c).Matches s := by
   induction r generalizing s <;> simp_all [star_matches_iff',  derivative]
   case star r' ih =>
@@ -303,7 +299,10 @@ theorem derivative_matches_of_append_matches {r: Regex} : r.Matches (String.sing
         · exact hs₂
 
 
-
+/--
+  Proof that the derivative is the supremum of all languages such that
+  `ce ⊆ r`
+-/
 theorem derivative_supremum (c: Char) (r e: Regex) : (char c).concat e ⊆ r → e ⊆ r.derivative c := by
   intro h_sub s hs
   apply derivative_matches_of_append_matches
@@ -402,8 +401,7 @@ def matchs (s: String) (r: Regex): Regex :=
 /--
   Returns true iff the string matches the regex
 -/
-def match_full (s: String) (r: Regex) : Bool := (r.matchs s) ⊆ null
-
+def match_full (s: String) (r: Regex) : Bool := null ⊆ (r.matchs s)
 
 end Regex
 
