@@ -1,5 +1,6 @@
 /-
-  This file contains basic theorems about strings that 
+  This file contains basic theorems about strings that are not proved in a convenient manner
+  by the standard library.
 -/
 namespace String
 
@@ -27,8 +28,6 @@ theorem join_empty : String.join [] = "" := rfl
 @[simp]
 theorem join_eq_empty_iff : String.join l = "" ↔ ∀s ∈ l, s = "" := by
   induction l <;> simp_all
-
-#check List.append_eq_append_iff
 
 theorem append_eq_append_iff {ws xs ys zs: String}: ws ++ xs = ys ++ zs ↔ (∃ as, ys = ws ++ as ∧ xs = as ++ zs) ∨ ∃ bs, ws = ys ++ bs ∧ zs = bs ++ xs := by
   have hp (p: String → Prop): (∃s: String, p s) ↔ (∃l: List Char, p (ofList l)) := by

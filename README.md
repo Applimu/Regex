@@ -1,30 +1,38 @@
 # About
 
-This project contains a model for regular expressions and matching regexes to strings. It is based on the use of the [Brzozowski derivative](https://en.wikipedia.org/wiki/Brzozowski_derivative), which provides a method to convert regular expressions into DFAs by finding different expressions and deciding whether a certain expression contains the empty string.
+This project contains a model for [regular expressions](https://en.wikipedia.org/wiki/Regular_expression) and matching regexes to strings. It is based on the use of the [Brzozowski derivative](https://en.wikipedia.org/wiki/Brzozowski_derivative), which provides a method to convert regular expressions into DFAs by repeatedly "deriving" the regular expression and deciding whether a certain expression contains the empty string.
 
-The most important parts of the project are...
-- The `Regex` type in in `Regex/Defs.lean`, 
-- The `Matches` proposition in `Regex/Matches.lean`.
-- The function `Regex.derivative` in `Regex/Basic.lean`
+## Project structure:
+- `String.lean` - Defines some helper functions to deal with `String`s.
+- `Defs.lean` - Defines a `Regex` as a syntax tree of basic operations of regular expressions.
+- `Matching.lean` - Defines the relation `Matches: Regex → String → Prop` and proves everything necessary about it.
+- `Simp.lean` - Contains a formally verified simplifier (`Regex.simp`) that converts one regular expression into another of less complexity.
+- `Parsing.lean` - Contains a simple parser for parsing strings as regular expressions
+- `Basic.lean` - Defines the derivative, proves some properties about it, and also creates the 
+    function that matches a string against a regular expression by repeated differentiation.
+
+
 
 # Running
 
-To run this project first install Lean 4, then run `lake -q exe regex` in the terminal. </br>
+To try this project using the command line, run `lake exe regex` in the terminal. </br>
 It will first ask you for a regular expression, input whatever kind of regular expression you want.
 Then it will repeatedly ask you for strings to match this regular expression against. Keep going
-as you see fit, and then just use `^C` to exit.
+as you see fit, and then just use `^C` to exit. Restart the program to test it against a different
+regular expression.
 ```
 > lake exe regex
--- (ignore these warnings)
 
 Input regex: How (have|has) your (days?|nights?) been\?
 Now matching strings against the regex: how (have|has) your (day(ε|s)|night(ε|s)) been?
-how has your day been?
+How has your day been?
 String matches!
-Derivative: ε
+Derivative: 
+
 blah
 String doesn't match :(
 derivative: ∅
+
 ^C
 ```
 
@@ -51,8 +59,10 @@ code?    -- matches "code" and "cod"
 (kitty)+ -- matches "kitty", "kittykitty", "kittykittykitty", but not "".
 ```
 
-# I still have more to work on
+# What else is next?
 
-This is still somewhat work in progress right now. The main hurdle I need to deal with right now is that `Regex.simp` is coded in a way that makes it very difficult to prove that it does not modify the regular language in any way when simplifying. Once I refactor that it will be fairly simple to fully verify that this is a correct program.
-
-In the future this could be expanded to add a model of deterministic finite automata, and I could add some better pretty printing for regular expressions, and better error handling for parsing expressions. I could also possibly create two separate regular expression types, one for formal verification and another for a smaller memory footprint.
+There are several things that could be added to this project in the future:
+- A model of DFAs to prove that this creates a mapping from regular expressions to DFAs.
+- Better pretty printing for regular expressions
+- Better error handling and messages for parsing regular expressions
+- Two types for regular expressions: One for proving theorems and another for fast computation with a smaller memory footprint.

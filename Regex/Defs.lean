@@ -17,8 +17,9 @@ inductive Regex where
   /-- Matches either the left or right regex -/
   | union : Regex → Regex → Regex
   /--
-    The language which matches a string when either the left
-    or the right string match.
+    The language which matches every a concatenation of
+    a string from the first language with a string from
+    the second language.
   -/
   | concat: Regex → Regex → Regex
   /-- The language which only contains the empty string `ε` -/
@@ -39,33 +40,52 @@ def join: List Regex → Regex
 | [r] => r
 | r :: rs => concat r (join rs)
 
-
+def lunion : List Regex → Regex
+| [] => empty
+| [r] => r
+| r :: rs => union r (lunion rs)
 
 abbrev plus (r: Regex): Regex := Regex.concat r (Regex.star r)
 
 abbrev maybe (r: Regex): Regex := Regex.union Regex.null r
 
+-- TODO: This wildcard only matches the upper and lower case latin alphabet.
 @[simp]
 def wildcard: Regex :=
   "qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM".toList.foldl (fun r c =>
     Regex.union r (Regex.char c)
   ) (Regex.char 'q')
 
-/-
-  TODO: Add some fancy pattern matching trickery so that we can print
-  unions without parentheses and
+
+/--
+  Type that helps the printer for regular expressions know the context of how to
+  convert the `Regex` into a string.
 -/
+inductive PrintCtx where
+  | in_concat : PrintCtx
+  | in_union : PrintCtx
+  | in_star : PrintCtx
+deriving DecidableEq
+
+/--
+  Print a string as a regular expression, given the context of the expression
+  it may slightly change a good way to format it.
+-/
+def toString_in_ctx : Regex → PrintCtx → String
+  | char c, _ => String.singleton c
+  | null, .in_concat => ""
+  | null, _ => "ε"
+  | empty, _ => "∅"
+  | star r, _ => (r.toString_in_ctx .in_star) ++ "*"
+  | union r₁ r₂, .in_union => r₁.toString_in_ctx .in_union ++ "|" ++ r₂.toString_in_ctx .in_union
+  | union r₁ r₂, _ => "(" ++ r₁.toString_in_ctx .in_union ++ "|" ++ r₂.toString_in_ctx .in_union ++ ")"
+  | concat r₁ r₂, .in_star => "(" ++ r₁.toString_in_ctx .in_concat ++ r₂.toString_in_ctx .in_concat ++ ")"
+  | concat r₁ r₂, _ => r₁.toString_in_ctx .in_concat ++ r₂.toString_in_ctx .in_concat
+
+
 instance : ToString Regex where
-  toString := go
-  where go: Regex → String
-    | .char c => String.singleton c
-    | .star (.char c) => String.singleton c ++ "*"
-    | .star (Regex.union r₁ r₂) => "(" ++ go r₁ ++ "|" ++ go r₂ ++ ")*"
-    | .star r => "(" ++ go r ++ ")*"
-    | .union r₁ r₂ => "(" ++ go r₁ ++ "|" ++ go r₂ ++ ")"
-    | .concat r₁ r₂ => go r₁ ++ go r₂
-    | .null => "ε"
-    | .empty => "∅"
+  toString r := toString_in_ctx r .in_concat
+
 
 /--
   The regular language which only accepts one string.
@@ -76,7 +96,6 @@ def string (s: String): Regex :=
 -- Add a coercion to convert strings into regexes automatically
 instance : Coe String Regex where
   coe := Regex.string
-
 
 /--
  Returns `true` iff the empty string is part of the language.
@@ -171,7 +190,7 @@ def max_length? : Regex → Option Nat
   | union r₁ r₂ => do
     match r₁.max_length?, r₂.max_length? with
     | none, _
-    | some m, none => none
+    | some _, none => none
     | some m₁, some m₂ => max m₁ m₂
   | concat r₁ r₂ => do
     let m₁ ← r₁.max_length?
@@ -200,7 +219,7 @@ def min_length? : Regex → Option Nat
 
 /--
   Destructs a regex into a list of the regexes that when concatenated
-  create the
+  create the original regex again
 -/
 def unjoin : Regex → List Regex
 | concat r₁ r₂ => unjoin r₁ ++ unjoin r₂
@@ -217,5 +236,19 @@ theorem unjoin_neq_empty {r: Regex} : r.unjoin ≠ [] := by
 -/
 def fix_concat (r: Regex): Regex := join (unjoin r)
 
+def ununion : Regex → List Regex
+| union r₁ r₂ => ununion r₁ ++ ununion r₂
+| r => [r]
+
+@[simp]
+theorem ununion_neq_empty {r: Regex}: r.ununion ≠ [] := by
+  intro heq
+  induction r <;> simp_all [ununion]
+
+/--
+  Uses associativity to convert all `union` nodes to one side to lower complexity
+  of the expression. Does not recursively apply this process to subnodes.
+-/
+def fix_union (r: Regex): Regex := lunion (ununion r)
 
 end Regex

@@ -1,115 +1,15 @@
 /-
-  This file contains the definition of the Brzozowski derivative
-  proofs verifying some properties of the derivative.
+  This file contains the definition of the Brzozowski derivative,
+  proofs verifying some properties of the derivative, and also the simplifier.
 
   The most important definition in this file is `Regex.derivative`
 -/
 
 import Regex.Defs
 import Regex.Matches
-
+import Regex.Simp
 
 namespace Regex
-
-
-/--
-  Returns whether r₁ is a sublanguage of r₂. If it returns none then it is
-  not obvious whether it is a sublanguage or not.
-
-  Although theoretically this could be a complete decision procedure, it is not
-  currently one right now, as from what I can tell the standard proof that
-  it is decidable whether one language is a subset of another is done by just converting to
-  DFAs.
--/
-def isSublang: (r₁ r₂: Regex) → Option Bool
-  | empty, _ => true
-  | r, empty => decide $ r ⊆ empty
-  | null, r => decide $ r ⊆ null
-  | r, null => decide $ r ⊆ null
-  | char c, r => decide $ char c ⊆ r
-
-  | concat r₁ r₂, star r₃ =>
-    if r₁ ⊆ null then r₂.isSublang (star r₃) else
-    if r₂ ⊆ null then r₁.isSublang (star r₃) else none
-  | concat r₁ r₂, char c =>
-    if r₁ ⊆ null then r₂.isSublang (char c) else
-    if r₂ ⊆ null then r₁.isSublang (char c) else false
-  | concat r₁ r₂, concat r₃ r₄ =>
-    if r₁ ⊆ null then r₂.isSublang (concat r₃ r₄) else
-    if r₂ ⊆ null then r₁.isSublang (concat r₃ r₄) else
-    if r₃ ⊆ null then (concat r₁ r₂).isSublang r₄ else
-    if r₄ ⊆ null then (concat r₁ r₂).isSublang r₃ else
-    -- none of them are subnull
-
-    let l := r₁.isSublang r₃
-    let r := r₂.isSublang r₄
-    if l = true ∧ r = true
-    then true
-    else none -- this part is non-trivial
-
-  | union r₁ r₂, r₃ => do
-    let l ← r₁.isSublang r₃
-    let r ← r₂.isSublang r₃
-    l && r
-  | r₁, union r₂ r₃ =>
-    if r₁.isSublang r₂ = some true then true else
-    if r₁.isSublang r₃ = some true then true else
-    none -- this part is also nontrivial i think
-  | star r₁, concat r₂ r₃ => do
-    let left ← (star r₁).isSublang r₂
-    let right ← (star r₁).isSublang r₃
-    left && right
-  | star r₁, star r₂ => r₁.isSublang (star r₂)
-  | star _, char _ => false
-
--- theorem isSublang_eq_true_imp {r₁ r₂: Regex} : r₁.isSublang r₂ = some true → r₁ ⊆ r₂ := by sorry
-
-/--
-  Simplifies a regular expression to a simpler equivalent expression.
-
-  Simply applies certain rules as they work.
--/
-def simp : Regex → Regex
-  | empty => empty
-  | char c => char c
-  | null => null
-  | star r => match r.simp with
-    | null => null  -- ε* = ε
-    | empty => null -- ∅* = ε
-
-    | star r₂ => star r₂ -- r** = r*
-    | r => star r
-  | union r₁ r₂ =>
-    match r₁.simp, r₂.simp with
-      | r, empty
-      | empty, r => r
-      | star r', null
-      | null, star r' => star r'
-      | union r₁ r₂, r₃ => union r₁ (union r₂ r₃)
-      | r₁, r₂ => match r₁.isSublang r₂ with
-        | true => r₂
-        | _ => match r₂.isSublang r₁ with
-          | true => r₁
-          | _ => union r₁ r₂
-
-  | concat r₁ r₂ =>
-    match r₁.simp, r₂.simp with
-      | empty, _
-      | _, empty => empty
-      | null, r
-      | r, null => r
-      | star r₁, star r₂ => if r₁ = r₂ then star r₁ else concat (star r₁) (star r₂)
-      | concat r₁ r₂, r₃ => concat r₁ (concat r₂ r₃)
-      | r₁, r₂ => concat r₁ r₂
-
-/-
-  I'll probably have to refactor the simplification function to make this
-  provable at all.
--/
-theorem simp_eq_empty_iff : simp r = empty ↔ r ⊆ empty := by sorry
-
-theorem simp_sub_self : simp r ⊆ r := by sorry
-
 
 instance : Append Regex where
   append r₁ r₂:= simp (concat r₁ r₂)
@@ -118,9 +18,9 @@ instance : OrOp Regex where
   or r₁ r₂ := simp (union r₁ r₂)
 
 /--
-  Takes the Brzozowski derivative of the regex on the left by accepting a new character
+  Takes the Brzozowski derivative of the regex on the left by accepting a new character `c`
 
-  This could be thought of as finding the largest language `rᴰ` such that `crᴰ ⊆ r`
+  This process can be concieved as finding the largest language `rᴰ` such that `crᴰ ⊆ r`
 
   i.e. for all `e` such that `ce ⊆ r` we have that `e ⊆ rᴰ` so in a categorical sense it's kind of like
   an expoential object `[c, r]` of regular languages.
@@ -220,20 +120,6 @@ theorem char_concat_derivative_sub_self (c: Char) (r: Regex): (char c).concat (r
     unfold derivative at hs₂
     nomatch hs₂
 
--- TODO: Move this to `Matches.lean`
-theorem star_union_star_sub_union_star {r₁ r₂: Regex} : (r₁.star.union r₂.star) ⊆ (r₁.union r₂).star := by
-  intro s hs
-  simp [Regex.star_matches_iff] at *
-  rcases hs with h | h
-  <;> obtain ⟨l, hl, rfl⟩ := h
-  <;> refine ⟨l, ?_, rfl⟩
-  <;> intro s hs
-  · left
-    exact hl s hs
-  · right
-    exact hl s hs
-
-
 /--
   Proof that if `"c" ++ s` matches `r` then `s` matches `rᴰ`
 -/
@@ -298,9 +184,8 @@ theorem derivative_matches_of_append_matches {r: Regex} : r.Matches (String.sing
           exact hs₁
         · exact hs₂
 
-
 /--
-  Proof that the derivative is the supremum of all languages such that
+  Proof that the derivative is the supremum of all regular languages such that
   `ce ⊆ r`
 -/
 theorem derivative_supremum (c: Char) (r e: Regex) : (char c).concat e ⊆ r → e ⊆ r.derivative c := by
@@ -357,17 +242,12 @@ theorem derivative_matches_iff {r: Regex}: (r.derivative c).Matches s ↔ r.Matc
   mp := derivative_matches_imp_append_matches
   mpr := derivative_matches_of_append_matches
 
-
 theorem derivative_monotonic (c: Char) (r₁ r₂: Regex): r₁ ⊆ r₂ → derivative c r₁ ⊆ derivative c r₂ := by
   intro hr s hs
   apply derivative_matches_of_append_matches
   apply hr
   apply derivative_matches_imp_append_matches
   exact hs
-
-
-
-
 
 /--
   takes the Brzozowski derivative on the right
@@ -404,14 +284,3 @@ def matchs (s: String) (r: Regex): Regex :=
 def match_full (s: String) (r: Regex) : Bool := null ⊆ (r.matchs s)
 
 end Regex
-
-/--
-  I probably need to create a model of DFAs to actually prove this.
--/
-theorem pumping_lemma (r: Regex) : ∃p, ∀s: String, p < s.length →
-  ∃x y z: String,
-    s = x ++ y ++ z ∧
-    y ≠ "" ∧
-    (x ++ y).length ≤ p ∧
-    (Regex.string x).concat ((Regex.string y).star.concat (Regex.string z)) ⊆ r
-  := by sorry

@@ -197,6 +197,7 @@ theorem union_sub {x y z}: x ⊆ z → y ⊆ z → (union x y) ⊆ z := by
   case right smy =>
     exact hyz smy
 
+@[simp]
 theorem union_sub_iff : (union r₁ r₂) ⊆ r₃ ↔ (r₁ ⊆ r₃ ∧ r₂ ⊆ r₃) := by
   constructor
   · intro h
@@ -208,7 +209,31 @@ theorem union_sub_iff : (union r₁ r₂) ⊆ r₃ ↔ (r₁ ⊆ r₃ ∧ r₂ �
 
 @[simp]
 theorem char_sub_union_iff {c} {r₁ r₂}: char c ⊆ union r₁ r₂ ↔ char c ⊆ r₁ ∨ char c ⊆ r₂ := by
-  simp?
+  simp only [char_sub_iff, union_matches_iff]
+
+theorem union_assocl : (union r₁ (union r₂ r₃)) ⊆ union (union r₁ r₂) r₃ := by
+  simp [union_sub_iff]
+  constructor
+  · apply trans (r₁.union r₂)
+    exact sub_union_left
+    exact sub_union_left
+  constructor
+  · apply trans (r₁.union r₂)
+    exact sub_union_right
+    exact sub_union_left
+  · exact sub_union_right
+
+theorem union_assocr : (union (union r₁ r₂) r₃) ⊆ union r₁ (union r₂ r₃) := by
+  simp [union_sub_iff]
+  constructor
+  constructor
+  · exact sub_union_left
+  · apply trans (r₂.union r₃)
+    exact sub_union_left
+    exact sub_union_right
+  · apply trans (r₂.union r₃)
+    exact sub_union_right
+    exact sub_union_right
 
   -- concat axioms:
   -- Concat is an associative unital monoidal product
@@ -704,6 +729,50 @@ theorem sub_null_concat_iff : r₁ ⊆ null.concat r₂ ↔ r₁ ⊆ r₂ := by
     exists "", s, ?_, rfl
     exact h s hs
 
+theorem equiv_imp_concat_equiv_left : r₁ ≈ r₂ → concat r₁ r₃ ≈ concat r₂ r₃ := by
+  intro hequiv
+  constructor
+  · refine concat_sub ?_ fun ⦃s⦄ a => a
+    · exact hequiv.left
+  · refine concat_sub ?_ fun ⦃s⦄ a => a
+    exact hequiv.right
+
+theorem equiv_imp_concat_equiv_right : r₂ ≈ r₃ → concat r₁ r₂ ≈ concat r₁ r₃ := by
+  intro hequiv
+  constructor
+  · refine concat_sub (fun ⦃s⦄ a => a) ?_
+    exact hequiv.left
+  · refine concat_sub (fun ⦃s⦄ a => a) ?_
+    exact hequiv.right
+
+theorem concat_equiv_of_left_equiv_and_right_equiv : r₁ ≈ r₂ → r₃ ≈ r₄ → concat r₁ r₃ ≈ concat r₂ r₄ := by
+  intro h₁ h₂
+  apply equiv_trans _ (concat r₁ r₄)
+  · exact equiv_imp_concat_equiv_right h₂
+  · exact equiv_imp_concat_equiv_left h₁
+
+theorem equiv_imp_union_equiv_left : r₁ ≈ r₂ → union r₁ r₃ ≈ union r₂ r₃ := by
+  intro hequiv
+  constructor
+  · refine union_sub_union ?_ fun ⦃s⦄ a => a
+    · exact hequiv.left
+  · refine union_sub_union ?_ fun ⦃s⦄ a => a
+    exact hequiv.right
+
+theorem equiv_imp_union_equiv_right : r₂ ≈ r₃ → union r₁ r₂ ≈ union r₁ r₃ := by
+  intro hequiv
+  constructor
+  · refine union_sub_union (fun ⦃s⦄ a => a) ?_
+    exact hequiv.left
+  · refine union_sub_union (fun ⦃s⦄ a => a) ?_
+    exact hequiv.right
+
+theorem union_equiv_of_left_equiv_and_right_equiv : r₁ ≈ r₂ → r₃ ≈ r₄ → union r₁ r₃ ≈ union r₂ r₄ := by
+  intro h₁ h₂
+  apply equiv_trans _ (union r₁ r₄)
+  · exact equiv_imp_union_equiv_right h₂
+  · exact equiv_imp_union_equiv_left h₁
+
 @[simp]
 theorem null_concat_equiv_iff {r₁ r₂: Regex} : null.concat r₁ ≈ r₂ ↔ r₁ ≈ r₂ := by simp [equiv_def]
 
@@ -727,6 +796,151 @@ theorem concat_null_equiv_iff {r₁ r₂: Regex} : r₁.concat null ≈ r₂ ↔
 theorem equiv_concat_null_iff {r₁ r₂: Regex} : r₁ ≈ r₂.concat null ↔ r₁ ≈ r₂ := by simp [equiv_def]
 
 
+theorem not_null_sub_empty : ¬ null ⊆ empty := by decide
+
+theorem sub_null_imp_empty_or_null (r: Regex) : r ⊆ null → r ⊆ empty ∨ null ⊆ r := by
+  intro hr
+  by_cases r.Matches ""
+  case pos h =>
+    right
+    intro s hs
+    simp at hs
+    subst hs
+    exact h
+  case neg h =>
+    left
+    intro s hs
+    simp
+    specialize hr hs
+    simp at hr
+    subst hr
+    exact h hs
+
+theorem sub_char_imp_empty_or_char (r: Regex) {c: Char} : r ⊆ char c → r ⊆ empty ∨ char c ⊆ r := by
+  intro hr
+  by_cases r.Matches (String.singleton c)
+  case pos h =>
+    right
+    intro s hs
+    simp at hs
+    subst hs
+    exact h
+  case neg h =>
+    left
+    intro s hs
+    simp
+    specialize hr hs
+    simp at hr
+    subst hr
+    exact h hs
+
+theorem concat_sub_char_iff_sub_null (hr₁: r₁ ⊆ null) : (r₂ ⊆ char c ∨ r₁ ⊆ empty) ↔ (concat r₁ r₂ ⊆ char c) := by
+  have : r₁ ⊆ empty ∨ null ⊆ r₁ := sub_null_imp_empty_or_null r₁ hr₁
+  rcases this with hr₁ | hr₁'
+  · constructor
+    · intro _
+      apply trans empty
+      · refine concat_sub_empty_iff.mpr ?_
+        exact Or.inl hr₁
+      · exact sub_empty (char c)
+    · intro _
+      right
+      exact hr₁
+  · constructor
+    rintro (hr₂ | bad)
+    · apply trans (null.concat r₂)
+      · exact concat_sub hr₁ fun ⦃s⦄ a => a
+      · exact null_concat_sub_iff.mpr hr₂
+    · exfalso
+      apply not_null_sub_empty
+      exact trans r₁ hr₁' bad
+    · intro hsub
+      left
+      apply trans (null.concat r₂)
+      · exact null_concat_left r₂
+      · apply trans (r₁.concat r₂)
+        · exact concat_sub hr₁' fun ⦃s⦄ a => a
+        · exact trans (char c) hsub fun ⦃s⦄ a => a
+
+theorem concat_sub_char_iff_sub_null' (hr₂: r₂ ⊆ null) : (r₁ ⊆ char c ∨ r₂ ⊆ empty) ↔ (concat r₁ r₂ ⊆ char c) := by
+  have : r₂ ⊆ empty ∨ null ⊆ r₂ := sub_null_imp_empty_or_null r₂ hr₂
+  rcases this with hr₂' | hr₂'
+  · constructor
+    · intro _
+      apply trans empty
+      · refine concat_sub_empty_iff.mpr ?_
+        exact Or.inr hr₂'
+      · exact sub_empty (char c)
+    · intro _
+      right
+      exact hr₂'
+  · constructor
+    rintro (hr₁ | bad)
+    · apply trans (r₁.concat null)
+      · exact concat_sub (fun ⦃s⦄ a => a) hr₂
+      · exact concat_null_sub_iff.mpr hr₁
+    · exfalso
+      apply not_null_sub_empty
+      exact trans r₂ hr₂' bad
+    · intro hsub
+      left
+      apply trans (r₁.concat null)
+      · exact null_concat_right r₁
+      · apply trans (r₁.concat r₂)
+        · exact concat_sub (fun ⦃s⦄ a => a) hr₂'
+        · exact trans (char c) hsub fun ⦃s⦄ a => a
+
+@[simp]
+theorem concat_sub_char_iff {r₁ r₂: Regex} (c: Char): (concat r₁ r₂ ⊆ char c) ↔
+    (concat r₁ r₂ ⊆ empty) ∨ (r₁ ⊆ char c ∧ r₂ ⊆ null) ∨ (r₂ ⊆ char c ∧ r₁ ⊆ null) where
+  mp := by
+    intro h_concat
+    apply Classical.byContradiction
+    intro H
+    simp only [concat_sub_empty_iff, not_or, not_and] at H
+    obtain ⟨⟨r₁_nmt, r₂_nmt⟩, h₁, h₂⟩ := H
+    by_cases r₁ ⊆ null
+    case pos hr₁ =>
+      rw [← concat_sub_char_iff_sub_null hr₁] at h_concat
+      simp_all
+    case neg hr₁ =>
+    by_cases r₂ ⊆ null
+    case pos hr₂ =>
+      rw [← concat_sub_char_iff_sub_null' hr₂] at h_concat
+      simp_all
+    case neg hr₂ =>
+      simp_all
+      simp [sublang_def] at r₁_nmt r₂_nmt
+      obtain ⟨s₁, hs₁⟩ := r₁_nmt
+      obtain ⟨s₂, hs₂⟩ := r₂_nmt
+      have := h_concat (Matches.concat r₁ r₂ hs₁ hs₂)
+      simp at this
+      obtain ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ := this
+      · apply hr₁
+        intro s hs
+        simp
+        specialize h_concat (Matches.concat r₁ r₂ hs hs₂)
+        simp only [char_matches_iff_eq_char, String.append_eq_singleton_iff] at h_concat
+        simp at h_concat
+        exact h_concat
+      · apply hr₂
+        intro s hs
+        simp
+        specialize h_concat (Matches.concat r₁ r₂ hs₁ hs)
+        simp only [char_matches_iff_eq_char, String.append_eq_left_iff] at h_concat
+        exact h_concat
+
+  mpr := by
+    rintro (h | ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩)
+    · apply trans empty
+      · exact trans empty h fun ⦃s⦄ a => a
+      · exact sub_empty (char c)
+    · apply trans ((char c).concat null)
+      · refine concat_sub h₁ h₂
+      · exact concat_null_sub_iff.mpr fun ⦃s⦄ a => a
+    · apply trans (null.concat (char c))
+      · exact concat_sub h₂ h₁
+      · exact concat_null_left (char c)
 
 
 theorem join_append_equiv : join (l₁ ++ l₂) ≈ concat (join l₁) (join l₂) := by
@@ -907,6 +1121,28 @@ theorem star_matches_iff' {r} {s}: Matches r.star s ↔ ∃l: List String, (∀s
     refine ⟨?_, rfl⟩
     intro sᵢ hsᵢ
     exact (hls sᵢ hsᵢ).left
+
+theorem star_sub_concat_of_sub_left_and_right {r: Regex} : r.star ⊆ r₁ → r.star ⊆ r₂ → r.star ⊆ r₁.concat r₂ := by
+  intro h₁ h₂
+  apply trans (r.star.concat r.star)
+  apply trans (r.star.concat null)
+  · exact sub_concat_null_iff.mpr fun ⦃s⦄ a => a
+  · refine concat_sub (fun ⦃s⦄ a => a) ?_
+    exact null_sub_star r
+  · exact concat_sub h₁ h₂
+
+
+theorem star_union_star_sub_union_star {r₁ r₂: Regex} : (r₁.star.union r₂.star) ⊆ (r₁.union r₂).star := by
+  intro s hs
+  simp [Regex.star_matches_iff] at *
+  rcases hs with h | h
+  <;> obtain ⟨l, hl, rfl⟩ := h
+  <;> refine ⟨l, ?_, rfl⟩
+  <;> intro s hs
+  · left
+    exact hl s hs
+  · right
+    exact hl s hs
 
 
 instance char_sub_decidable {c: Char}: {r: Regex} → Decidable (char c ⊆ r)

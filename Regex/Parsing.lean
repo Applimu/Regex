@@ -8,7 +8,6 @@
 import Regex.Defs
 import Regex.Basic
 
-
 /--
   A token for parsing regular expressions.
 -/
