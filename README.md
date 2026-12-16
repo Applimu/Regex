@@ -1,15 +1,15 @@
 # About
 
-This project contains a model for [regular expressions](https://en.wikipedia.org/wiki/Regular_expression) and matching regexes to strings. It is based on the use of the [Brzozowski derivative](https://en.wikipedia.org/wiki/Brzozowski_derivative), which provides a method to convert regular expressions into DFAs by repeatedly "deriving" the regular expression and deciding whether a certain expression contains the empty string.
+This project contains a model for [regular expressions](https://en.wikipedia.org/wiki/Regular_expression) and matching regexes to strings. It is based on the use of the [Brzozowski derivative](https://en.wikipedia.org/wiki/Brzozowski_derivative), which provides a method to convert regular expressions into DFAs by repeatedly "deriving" the regular expression.
 
 ## Project structure:
 - `String.lean` - Defines some helper functions to deal with `String`s.
 - `Defs.lean` - Defines a `Regex` as a syntax tree of basic operations of regular expressions.
 - `Matching.lean` - Defines the relation `Matches: Regex → String → Prop` and proves everything necessary about it.
-- `Simp.lean` - Contains a formally verified simplifier (`Regex.simp`) that converts one regular expression into another of less complexity.
+- `Simp.lean` - Contains a formally verified regex simplifier (`Regex.simp`) that converts one regular expression into another of less complexity.
 - `Parsing.lean` - Contains a simple parser for parsing strings as regular expressions
-- `Basic.lean` - Defines the derivative, proves some properties about it, and also creates the 
-    function that matches a string against a regular expression by repeated differentiation.
+- `Basic.lean` - Defines the derivative, proves some properties about it, and defines the
+    `Decidable` instance for the `Matches` relation.
 
 
 
@@ -36,16 +36,16 @@ derivative: ∅
 ^C
 ```
 
-Alternatively, you could use Lean's powerful LSP and define a regex `r` in `Main.lean`, and then do `#eval r.match_full "[example string]"` to see if it matches or not.
+Alternatively, you could use Lean's powerful LSP and define a regex `r` in `Main.lean`, and then do `#eval r.Matches "[example string]"` to see if it matches or not.
 
 ```lean4
 -- in Main.lean:
-def r: Regex := (parseRegex "court|cat?|kit").get!
+def r: Regex := Option.get! <| parseRegex "court|cat?|kit"
 
-#eval r.match_full "court" -- true
-#eval r.match_full "ca"    -- true
-#eval r.match_full "long"  -- false
-#eval r.match_full "kite"  -- false
+#eval r.Matches "court" -- true
+#eval r.Matches "ca"    -- true
+#eval r.Matches "long"  -- false
+#eval r.Matches "kite"  -- false
 ```
 
 # Syntax
@@ -54,9 +54,9 @@ The syntax for regular expressions is basically what you expect. The expressions
 All of the following are all examples of valid regexes:
 ```
 [abc]*d   -- matches "abbabacd" and "caaacbad"
-eenie|meenie|miny|moe 
-code?    -- matches "code" and "cod"
-(kitty)+ -- matches "kitty", "kittykitty", "kittykittykitty", but not "".
+eenie|meenie|miny|moe -- matches "eenie", "meenie", "miny", or "moe"
+code?     -- matches "code" and "cod"
+(kitty)+  -- matches "kitty", "kittykitty", "kittykittykitty", but not "".
 ```
 
 # What else is next?

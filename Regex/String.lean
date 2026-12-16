@@ -63,8 +63,6 @@ theorem join_eq_singleton_iff (all_nonempty: ∀sᵢ ∈ l, sᵢ ≠ "") : join 
     intro rfl
     simp [List.eq_nil_iff_forall_not_mem]
 
-
-
 theorem join_eq_singleton_append_imp (hl: ∀sᵢ ∈ l, sᵢ ≠ ""): String.join l = String.singleton c ++ s → ∃s₀ l', l = (String.singleton c ++ s₀) :: l' ∧ s = s₀ ++ String.join l' := by
   intro heq
   induction l <;> simp_all [String.append_eq_append_iff]
@@ -78,5 +76,19 @@ theorem join_eq_singleton_append_imp (hl: ∀sᵢ ∈ l, sᵢ ≠ ""): String.jo
     simp_all
   · simp at *
     exists bs, l'
+
+theorem eq_join_toList (s: String) : s = String.join (s.toList.map String.singleton) := by
+  apply String.toList_inj.mp
+  generalize hl: s.toList = l
+  clear hl
+  induction l <;> simp
+  case cons c l' ih =>
+    exact ih
+
+theorem toList_join (l: List String) : (String.join l).toList = List.flatMap String.toList l := by
+  induction l
+  case nil => simp
+  case cons s l' ih =>
+    simp [ih]
 
 end String

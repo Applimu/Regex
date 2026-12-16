@@ -28,7 +28,6 @@ inductive Regex where
   | empty : Regex
   deriving DecidableEq
 
-
 namespace Regex
 
 instance : Inhabited Regex where

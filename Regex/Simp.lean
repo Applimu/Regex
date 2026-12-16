@@ -23,7 +23,14 @@ def isSublang_attach : (r₁ r₂: Regex) → Option (Decidable (r₁ ⊆ r₂))
   | r, null => some inferInstance
   | char c, r => some inferInstance
 
-  | concat r₁ r₂, star r₃ => none
+  | concat r₁ r₂, star r₃ =>
+    match r₁.isSublang_attach (star r₃), r₂.isSublang_attach (star r₃) with
+    | some (isTrue h₁), some (isTrue h₂) => some <| isTrue (by
+      apply trans ((star r₃).concat (star r₃))
+      · exact concat_sub h₁ h₂
+      · exact star_concat_star_sub_self
+    )
+    | _, _ => none
   | concat r₁ r₂, char c => do
     if h₁: r₁ ⊆ null then
       let t ← r₂.isSublang_attach (char c)
@@ -96,18 +103,19 @@ def isSublang_attach : (r₁ r₂: Regex) → Option (Decidable (r₁ ⊆ r₂))
       exact Iff.symm union_sub_iff
     )
   | r₁, union r₂ r₃ =>
-    -- if r₁.isSublang_attach r₂ = some true then true else
-    -- if r₁.isSublang_attach r₃ = some true then true else
-    none -- this part is also nontrivial i think
-  | star r₁, concat r₂ r₃ => do
-    -- let left ← (star r₁).isSublang_attach r₂
-    -- let right ← (star r₁).isSublang_attach r₃
-    -- return decidable_of_iff (star r₁ ⊆ r₂ ∧ star r₁ ⊆ r₃) (by
-    --   constructor
-    --   · intro ⟨h₁, h₂⟩
-    --   · intro h_sub
-    --     constructor
-    -- )
+    match r₁.isSublang_attach r₂, r₁.isSublang_attach r₃ with
+    | some (isTrue h), _ => some <| isTrue (by
+      apply trans r₂
+      · exact h
+      · exact sub_union_left
+    )
+    | _, some (isTrue h) => some <| isTrue (by
+      apply trans r₃
+      · exact h
+      · exact sub_union_right
+    )
+    | _, _ => none ------
+  | star r₁, concat r₂ r₃ =>
     none
   | star r₁, star r₂ => do
     let t ← (r₁.isSublang_attach (star r₂))
@@ -122,7 +130,7 @@ def isSublang_attach : (r₁ r₂: Regex) → Option (Decidable (r₁ ⊆ r₂))
         · apply sub_star_self
         · exact hsub
     )
-  | star _, char _ => some $ isFalse (not_star_sub_char)
+  | star _, char _ => some <| isFalse (not_star_sub_char)
 
 def isSublang (r₁ r₂: Regex): Option Bool :=
   Option.map (@Decidable.decide (r₁ ⊆ r₂)) (isSublang_attach r₁ r₂)
@@ -292,5 +300,11 @@ theorem simp_sub : simp r ⊆ r := r.simp_attach.property.right
 theorem sub_simp : r ⊆ simp r := r.simp_attach.property.left
 
 theorem simp_equiv : r ≈ simp r := r.simp_attach.property
+
+@[simp]
+theorem simp_matches_iff {r: Regex} {s: String} : r.simp.Matches s ↔ r.Matches s := by
+  constructor
+  · exact @simp_sub r s
+  · exact @sub_simp r s
 
 end Regex

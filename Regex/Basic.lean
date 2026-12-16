@@ -1,6 +1,6 @@
 /-
   This file contains the definition of the Brzozowski derivative,
-  proofs verifying some properties of the derivative, and also the simplifier.
+  proofs verifying some properties of the derivative.
 
   The most important definition in this file is `Regex.derivative`
 -/
@@ -270,17 +270,31 @@ def rderivative  (c: Char) : Regex → Regex
 
 /--
   Takes the Brzozowski derivative of the regex for a whole
-  string rather than a single character.
-
-  Though the algorithm currently implemented for doing this is simply just repeating the
-  derivative for a single character on each character of the provided string.
+  string rather than a single character, by repeated differentiation
+  for each character
 -/
-def matchs (s: String) (r: Regex): Regex :=
+def string_derivative (s: String) (r: Regex): Regex :=
   s.toList.foldl (fun r c => r.derivative c) r |> simp
 
 /--
-  Returns true iff the string matches the regex
+  Returns true iff the string matches the regex. This is the `Decidable` instance
+  for the `Matches` statement.
 -/
-def match_full (s: String) (r: Regex) : Bool := null ⊆ (r.matchs s)
+def match_full (s: String) (r: Regex) : Bool := null ⊆ (r.string_derivative s)
+
+instance (r: Regex) (s: String): Decidable (r.Matches s) := decidable_of_iff (null ⊆ string_derivative s r) (by
+  unfold string_derivative
+  simp
+  have := String.eq_join_toList s
+  generalize s.toList = l at *
+  subst this
+  induction l generalizing r
+  case nil =>
+    simp
+  case cons c l' ih =>
+    simp at *
+    rw [← derivative_matches_iff]
+    exact ih (derivative c r)
+)
 
 end Regex

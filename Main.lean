@@ -10,13 +10,18 @@ def main: IO Unit := do
     IO.println "Parsing failed :("
     return
   else
-  
+
   let regex := opt_regex.get (Option.isSome_iff_ne_none.mpr h)
   IO.println ("Now matching strings against the regex: " ++ regex)
   while True do
     let mut input ← stdin.getLine
-    let derivative := regex.matchs input.trimAscii.toString
+    let derivative := regex.string_derivative input.trimAscii.toString
     if Regex.null ⊆ derivative
-    then do IO.println "String matches!"
-    else do IO.println "String doesn't match :("
-    IO.println ("Derivative: " ++ ToString.toString derivative ++ "\n")
+    then do IO.println "String matches!\n"
+    else do
+      IO.println "String doesn't match :("
+      IO.println ("Derivative: " ++ ToString.toString derivative ++ "\n")
+
+
+
+def r : Regex := Option.get! <| parseRegex "court|cat?|kit"
